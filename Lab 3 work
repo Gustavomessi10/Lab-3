@@ -1,0 +1,136 @@
+# Instructions:
+# 1. Type your response to each question below the question's heading;
+#    i.e., write question 1's response below "** Question 1:"
+# 2. Do not modify this template;
+#    this may result in your submission not being graded and a score of 0.
+# 3. Do not change the file type of this file; i.e., do not change to rich text,
+#    a Word document, PDF, etc.  You will submit this text file, as a .txt file,
+#    on Canvas for this homework assignment.
+
+** Question 1:
+(1) Code:
+The Dining Philosopher's Problem: 
+There are 4 Philosophers.
+Without deadlock prevention.
+00001: Philosopher 0 is Thinking
+00002: Philosopher 1 is Thinking
+...
+00045: Philosopher 0 is Hungry
+00046: Philosopher 1 is Hungry
+00047: Philosopher 2 is Hungry
+00048: Philosopher 3 is Hungry
+[Output ceases here]
+
+(2) The Deadlock occurs when every philosopher at the table has successfully picked up their fork
+(fork1) and is waiting indefinitely for their right fork (fork2) to become available.
+(3) In this specific code, the state of every philosopher (0 through 3) is Hungry. For the logic,
+aach philosopher task executes xSemaphoreTake(fork1, portMAX_DELAY). For the block, after taking 
+the first fork, they hit a small delay before trying to take fork2. For the result, Because it is 
+a circular table, Philosopher 0 holds Fork 0 (waiting for Fork 1), Philosopher 1 holds Fork 1 
+(wait(waiting for Fork 2), and so on. Since no one can pick up their second fork, no one ever 
+reaches the Eating state , and no one ever calls xSemaphoreGive to release their forks.
+
+
+** Question 2:
+(1) Code:
+The Dining Philosopher's Problem: 
+There are 4 Philosophers.
+With deadlock prevention.
+...
+00102: Philosopher 1 is Eating
+00103: Philosopher 1 is Thinking
+00104: Philosopher 0 is Eating
+...
+
+(2) This macro enables the use of a counting semaphore named csem. With 4 philosophers, the 
+semaphore is initialized to 3. Before any philosopher is allowed to touch their forks, they
+must first "take" a permit from this counting semaphore.
+(3) Specifically, if there are 4 chairs but only 3 "permits" to eat, the 4th philosopher is 
+forced to wait in the Hungry state before they even pick up their first fork. Because at 
+least one fork remains unclaimed by a 4th person, one of the other 3 philosophers is 
+guaranteed to be able to pick up their second fork, finish eating, and release their forks 
+for the others.
+
+
+** Question 3:
+(1) The program will simulate a shared hardware resource or a global buffer via a function 
+called big_think(). 
+The Non-Reentrant Function (big_think): This function will use a global 
+variable (e.g., shared_counter). It will read the value, delay for a short time (simulating a 
+context switch), increment it, and then print the result. Because it relies on a shared state and a
+delay, it is inherently non-reentrant.
+The Tasks: Two identical tasks (Task 1 and Task 2) will be created with the same priority. Both will
+attempt to call big_think() repeatedly using delay() for timing.
+The Locking Mechanism: A #define USE_SEMAPHORE macro will toggle the logic.
+If enabled: A SemaphoreHandle_t will be used with xSemaphoreTake() before calling the function and 
+xSemaphoreGive() after.
+If disabled: The tasks call big_think() directly without any protection.
+
+(2)
+When the sephamore is disabled You will see "interleaving." For example, both tasks might read the 
+counter as 10, increment it to 11, and print 11. The count will skip numbers or repeat them because
+one task interrupts the other mid-calculation.
+When the sephamore is enabled The output will be a perfect, sequential increment (1, 2, 3, 4...). 
+Only one task can enter the "critical section" at a time; the second task will block until the first
+task releases the semaphore.
+
+** Question 4:
+
+// non_reentrant_demo.ino
+#define USE_SEMAPHORE 1  // Change to 0 to demonstrate failure
+
+// Global shared resource
+static int shared_counter = 0;
+SemaphoreHandle_t mutex;
+
+// Non-reentrant function
+void big_think(int taskNum) {
+  int local_val = shared_counter; // Read
+  local_val++;                   // Increment
+  
+  // Force a context switch to demonstrate the race condition
+  delay(10); 
+  
+  shared_counter = local_val;    // Write back
+  printf("Task %d: Counter is %d\n", taskNum, shared_counter);
+}
+
+void task_logic(void *pvParameters) {
+  int id = *(int *)pvParameters;
+  for (;;) {
+#if USE_SEMAPHORE
+    if (xSemaphoreTake(mutex, portMAX_DELAY) == pdTRUE) {
+      big_think(id);
+      xSemaphoreGive(mutex);
+    }
+#else
+    big_think(id);
+#endif
+    delay(5);
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(2000);
+  
+  mutex = xSemaphoreCreateBinary();
+  xSemaphoreGive(mutex); // Initialize binary semaphore to 'available'
+
+  static int id1 = 1, id2 = 2;
+  xTaskCreatePinnedToCore(task_logic, "Task1", 2048, &id1, 1, NULL, 1);
+  xTaskCreatePinnedToCore(task_logic, "Task2", 2048, &id2, 1, NULL, 1);
+}
+
+void loop() {}
+
+
+** Question 5:
+
+the program successfully demonstrates the necessity of semaphores for non-reentrant code.
+Verification of Failure (Macro = 0): When the semaphore was disabled, the serial monitor showed 
+duplicate values (e.g., Task 1 prints "Counter is 5" and Task 2 immediately prints "Counter is 5").
+This confirmed that Task 2 read the global variable before Task 1 could finish writing its update.
+Verification of Success (Macro = 1): When enabled, the serial monitor showed a clean, alternating 
+sequence (Task 1: 1, Task 2: 2, Task 1: 3, etc.). There were no repeated or skipped numbers, proving
+that the binary semaphore successfully enforced mutual exclusion.
